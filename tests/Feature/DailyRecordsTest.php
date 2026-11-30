@@ -793,6 +793,34 @@ test('price chart follows selected category and product and marks increases and 
         ->assertSee('Products in Cat Supplies · price over time');
 });
 
+test('price chart assigns a unique color to each visible series', function () {
+    foreach (range(1, 8) as $number) {
+        $category = Category::create(['name' => 'Chart Category '.$number]);
+        $product = Product::create([
+            'category_id' => $category->id,
+            'name' => 'Chart Product '.$number,
+            'price' => 100,
+            'stock' => 5,
+        ]);
+        PriceRecord::create([
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'category' => $category->name,
+            'old_price' => 100,
+            'new_price' => 100,
+            'changed_by' => 'Admin',
+            'changed_at' => today(),
+        ]);
+    }
+
+    $this->get(route('price-records', ['month' => 'all']))
+        ->assertOk()
+        ->assertSee('"product":"Chart Category 8"', false)
+        ->assertSee('const colorFor = index => `hsl(${index * 360 / DATA.series.length} 70% 58%)`;', false)
+        ->assertSee('p: s.product, col: colorFor(k)', false)
+        ->assertDontSee('COL[k % COL.length]', false);
+});
+
 test('monthly price chart does not simulate changes without a price record', function () {
     $product = createSaleProduct();
     PriceRecord::create([

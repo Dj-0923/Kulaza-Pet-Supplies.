@@ -314,7 +314,7 @@ $chart = ['series' => $series, 'start' => $start, 'end' => $end, 'allTime' => $m
 <script>
 (function () {
     const DATA = <?= json_encode($chart, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-    const COL = ['#3fb14c', '#e5a93a', '#4aa3df', '#c87be0', '#e5675a'];
+    const colorFor = index => `hsl(${index * 360 / DATA.series.length} 70% 58%)`;
     const box = document.getElementById('pr-chart'), tip = document.getElementById('pr-tip');
     const DAY = 864e5, ts = [];
     for (let t = Date.parse(DATA.start); t <= Date.parse(DATA.end); t += DAY) ts.push(t);
@@ -328,7 +328,7 @@ $chart = ['series' => $series, 'start' => $start, 'end' => $end, 'allTime' => $m
 
     // price in effect on each day, per product
     const ser = DATA.series.map((s, k) => ({
-        p: s.product, col: COL[k % COL.length],
+        p: s.product, col: colorFor(k),
         pts: ts.map(t => {
             // average ng presyo ng lahat ng product sa linya (1 product = presyo mismo)
             const ds = iso(t); let sum = 0, delta = 0;
