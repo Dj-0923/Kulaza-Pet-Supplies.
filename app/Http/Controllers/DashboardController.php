@@ -12,11 +12,11 @@ class DashboardController extends Controller
         $today = now()->toDateString();
 
         return view('dashboard', [
-            'todaySale' => (float) Transaction::where('sold_at', $today)->sum('total'),
-            'todayCount' => Transaction::where('sold_at', $today)->count(),
+            'todaySale' => (float) Transaction::whereDate('sold_at', $today)->sum('total'),
+            'todayCount' => Transaction::whereDate('sold_at', $today)->count(),
             'productCount' => Product::count(),
             'totalSale' => (float) Transaction::sum('total'),
-            'latest' => Transaction::orderByDesc('sold_at')->orderByDesc('id')->first(),
+            'todayTransactions' => Transaction::whereDate('sold_at', $today)->orderByDesc('id')->get(),
         ]);
     }
 }

@@ -5,7 +5,7 @@
 /** @var int $todayCount */
 /** @var int $productCount */
 /** @var float $totalSale */
-/** @var \App\Models\Transaction|null $latest */
+/** @var \Illuminate\Database\Eloquent\Collection<int, \App\Models\Transaction> $todayTransactions */
 $pageTitle = 'Dashboard';
 include resource_path('views/layouts/header.php');
 ?>
@@ -27,14 +27,16 @@ include resource_path('views/layouts/header.php');
 </div>
 <div class="grid md:grid-cols-3 gap-4">
     <div class="card md:col-span-2">
-        <h2 class="font-semibold mb-2">Recent transaction</h2>
+        <h2 class="font-semibold mb-2">Transactions Today</h2>
         <div class="overflow-x-auto">
         <table class="tbl min-w-[560px]"><tr><th>Transaction No.</th><th>Customer</th><th>Total</th><th>Date</th></tr>
-            <?php if ($latest): ?>
-            <?php $invoice = $latest->invoice; $displayInvoice = substr($invoice, -12); ?>
-            <tr><td class="font-semibold" title="<?= e($invoice) ?>"><?= e($displayInvoice) ?></td><td><?= e($latest->customer_name) ?></td><td>₱<?= e(number_format($latest->total, 2)) ?></td><td><?= e($latest->sold_at) ?></td></tr>
+            <?php if ($todayTransactions->isNotEmpty()): ?>
+            <?php foreach ($todayTransactions as $transaction): ?>
+            <?php $invoice = $transaction->invoice; $displayInvoice = substr($invoice, -12); ?>
+            <tr><td class="font-semibold" title="<?= e($invoice) ?>"><?= e($displayInvoice) ?></td><td><?= e($transaction->customer_name) ?></td><td>₱<?= e(number_format($transaction->total, 2)) ?></td><td><?= e($transaction->sold_at) ?></td></tr>
+            <?php endforeach; ?>
             <?php else: ?>
-            <tr><td colspan="4" class="text-gray-400 text-center" style="padding:2rem 0">No transactions yet.</td></tr>
+            <tr><td colspan="4" class="text-gray-400 text-center" style="padding:2rem 0">No transactions today.</td></tr>
             <?php endif; ?>
         </table>
         </div>

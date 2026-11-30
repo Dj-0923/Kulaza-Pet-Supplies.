@@ -154,6 +154,26 @@ test('new transaction numbers are 12 characters and long existing numbers are co
         ->assertSee('title="INV-01M6JYCZ8M659H28X2JDH67252"', false);
 });
 
+test('dashboard shows every transaction from today and excludes older transactions', function () {
+    foreach ([
+        ['invoice' => 'TODAY-TRANSACTION-ONE', 'customer_name' => 'Today Customer One', 'sold_at' => today()],
+        ['invoice' => 'TODAY-TRANSACTION-TWO', 'customer_name' => 'Today Customer Two', 'sold_at' => today()],
+        ['invoice' => 'OLD-TRANSACTION', 'customer_name' => 'Yesterday Customer', 'sold_at' => today()->subDay()],
+    ] as $transaction) {
+        Transaction::create(array_merge($transaction, [
+            'payment_method' => 'Cash',
+            'total' => 12.50,
+        ]));
+    }
+
+    $this->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('Transactions Today')
+        ->assertSee('Today Customer One')
+        ->assertSee('Today Customer Two')
+        ->assertDontSee('Yesterday Customer');
+});
+
 test('authenticated pages include an accessible mobile navigation drawer', function () {
     $this->get(route('dashboard'))
         ->assertOk()
@@ -771,6 +791,35 @@ test('price chart follows selected category and product and marks increases and 
         ->assertSee('"product":"Cat Food"', false)
         ->assertDontSee('"product":"Dog Food","subs"', false)
         ->assertSee('Products in Cat Supplies · price over time');
+});
+
+test('monthly price chart does not simulate changes without a price record', function () {
+    $product = createSaleProduct();
+    PriceRecord::create([
+        'product_id' => $product->id,
+        'product_name' => $product->name,
+        'category' => 'Pet Food',
+        'old_price' => 12.50,
+        'new_price' => 12.50,
+        'changed_by' => 'Admin',
+        'changed_at' => now()->startOfMonth()->toDateString(),
+    ]);
+    $recordCount = PriceRecord::count();
+
+    $this->get(route('price-records', ['month' => now()->format('Y-m')]))
+        ->assertOk()
+        ->assertDontSee('SIMULATION_DAYS', false)
+        ->assertDontSee('simulationDirection', false)
+        ->assertSee('if (x.d <= ds) v = x.n;', false)
+        ->assertSee('d += `C${mid}', false)
+        ->assertDontSee('Simulated trend only');
+
+    expect($product->fresh()->price)->toBe(12.50)
+        ->and(PriceRecord::count())->toBe($recordCount);
+
+    $this->get(route('price-records', ['month' => 'all']))
+        ->assertOk()
+        ->assertDontSee('SIMULATION_DAYS', false);
 });
 
 test('admin can delete one price record without affecting other records or product price', function () {
