@@ -1,10 +1,9 @@
 <?php
 
-use App\Models\User;
-use App\Models\MailSettings;
 use App\Mail\StaffAccountSetupMail;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
@@ -13,6 +12,15 @@ use Illuminate\Support\Facades\Password;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
+    config([
+        'mail.default' => 'gmail_api',
+        'services.gmail.client_id' => 'test-client-id',
+        'services.gmail.client_secret' => 'test-client-secret',
+        'services.gmail.refresh_token' => 'test-refresh-token',
+        'services.gmail.from_address' => 'sender@gmail.com',
+        'mail.from.address' => 'sender@gmail.com',
+    ]);
+
     $this->actingAs(User::create([
         'name' => 'Test Admin',
         'email' => 'test-admin@kulaza.local',
@@ -24,10 +32,6 @@ beforeEach(function () {
 
 test('staff accounts are empty until created and persist in the database', function () {
     Mail::fake();
-    MailSettings::create([
-        'smtp_username' => 'sender@gmail.com',
-        'smtp_password' => 'abcdefghijklmnop',
-    ]);
 
     $this->get(route('staff'))
         ->assertOk()
@@ -80,10 +84,6 @@ test('staff accounts are empty until created and persist in the database', funct
 
 test('staff account creation only accepts unique gmail addresses', function () {
     Mail::fake();
-    MailSettings::create([
-        'smtp_username' => 'sender@gmail.com',
-        'smtp_password' => 'abcdefghijklmnop',
-    ]);
 
     $this->from(route('staff'))->post(route('staff.store'), [
         'first_name' => 'Alex',
@@ -170,10 +170,6 @@ test('staff setup token sets a password once and activates the account', functio
 
 test('administrator can resend the setup email and invalidate its previous link', function () {
     Mail::fake();
-    MailSettings::create([
-        'smtp_username' => 'sender@gmail.com',
-        'smtp_password' => 'abcdefghijklmnop',
-    ]);
     $staffAccount = User::create([
         'name' => 'Alex Staff',
         'email' => 'alex.staff@gmail.com',
@@ -328,10 +324,6 @@ test('staff account deletion rejects non-staff users', function () {
 
 test('admin can reset a staff password', function () {
     Notification::fake();
-    MailSettings::create([
-        'smtp_username' => 'sender@gmail.com',
-        'smtp_password' => 'abcdefghijklmnop',
-    ]);
     $staffAccount = User::create([
         'name' => 'Alex Staff',
         'email' => 'alex_staff@kulaza.local',
@@ -352,8 +344,14 @@ test('admin can reset a staff password', function () {
     expect(Hash::check('old-password-123', $staffAccount->fresh()->password))->toBeTrue();
 });
 
-test('staff password reset requires gmail settings and rejects non-staff account', function () {
+test('staff password reset requires Gmail API configuration and rejects non-staff account', function () {
     Notification::fake();
+    config([
+        'mail.default' => 'log',
+        'services.gmail.client_id' => null,
+        'services.gmail.client_secret' => null,
+        'services.gmail.refresh_token' => null,
+    ]);
     $staffAccount = User::create([
         'name' => 'Alex Staff',
         'email' => 'alex_staff@kulaza.local',

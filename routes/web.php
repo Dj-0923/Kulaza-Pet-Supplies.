@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LoginController;
-use App\Http\Controllers\MailSettingsController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
@@ -29,8 +28,6 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
         Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
         Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
-        Route::put('/profile/mail-settings', [MailSettingsController::class, 'update'])->name('profile.mail-settings.update');
-        Route::delete('/profile/mail-settings', [MailSettingsController::class, 'destroy'])->name('profile.mail-settings.destroy');
     });
     Route::get('/catalog', [ProductController::class, 'catalog'])->name('catalog');
     Route::get('/record-sale', [SalesController::class, 'create'])->name('sales.create');

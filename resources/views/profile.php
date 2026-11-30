@@ -47,46 +47,19 @@ include resource_path('views/layouts/header.php');
         </form>
     </section>
     <section class="card">
-        <h2 class="font-semibold mb-1">Gmail sending setup</h2>
-        <p class="text-sm text-gray-400 mb-4">Save a Gmail address and Google App Password so password-reset links can be sent directly from this app.</p>
-        <?php $mailSettings = \App\Models\MailSettings::current(); ?>
-        <?php if ($mailSettings): ?>
-            <p class="mb-4 text-sm text-green-300" role="status">Gmail is configured for <?= e($mailSettings->smtp_username) ?>. The App Password is stored encrypted and never shown here.</p>
+        <h2 class="font-semibold mb-1">Gmail API sending setup</h2>
+        <p class="text-sm text-gray-400 mb-4">Gmail OAuth credentials are stored as Render environment variables and are never shown here.</p>
+        <?php if (\App\Mail\Transport\GmailApiTransport::isConfigured()): ?>
+            <p class="mb-4 text-sm text-green-300" role="status">Gmail API is configured to send as <?= e(config('mail.from.address')) ?>.</p>
         <?php else: ?>
-            <p class="mb-4 text-sm text-amber-300">Gmail is not configured yet. Password reset emails cannot be sent until you save these settings.</p>
-        <?php endif; ?>
-        <form method="POST" action="<?= e(route('profile.mail-settings.update')) ?>" class="space-y-4">
-            <?= csrf_field() ?>
-            <?= method_field('PUT') ?>
-            <div>
-                <label class="lbl" for="smtp_username">Gmail address</label>
-                <input id="smtp_username" type="email" name="smtp_username" value="<?= e(old('smtp_username', $mailSettings?->smtp_username)) ?>" class="inp" autocomplete="email" maxlength="255" required>
-                <?php if ($errors->has('smtp_username')): ?><p class="mt-1 text-sm text-red-300"><?= e($errors->first('smtp_username')) ?></p><?php endif; ?>
-            </div>
-            <div>
-                <label class="lbl" for="smtp_password">Google App Password</label>
-                <input id="smtp_password" type="password" name="smtp_password" class="inp" autocomplete="new-password" minlength="16" maxlength="255" required>
-                <?php if ($errors->has('smtp_password')): ?><p class="mt-1 text-sm text-red-300"><?= e($errors->first('smtp_password')) ?></p><?php endif; ?>
-                <p class="mt-1 text-xs text-gray-400">Use an App Password, not your regular Google password. Spaces are removed automatically.</p>
-            </div>
-            <div>
-                <label class="lbl" for="mail_current_password">Current account password</label>
-                <input id="mail_current_password" type="password" name="current_password" class="inp" autocomplete="current-password" required>
-                <?php if ($errors->has('current_password')): ?><p class="mt-1 text-sm text-red-300"><?= e($errors->first('current_password')) ?></p><?php endif; ?>
-            </div>
-            <button type="submit" class="btn"><?= $mailSettings ? 'Update Gmail settings' : 'Save Gmail settings' ?></button>
-        </form>
-        <?php if ($mailSettings): ?>
-            <form method="POST" action="<?= e(route('profile.mail-settings.destroy')) ?>" class="space-y-4">
-                <?= csrf_field() ?>
-                <?= method_field('DELETE') ?>
-                <div>
-                    <label class="lbl" for="remove_mail_current_password">Current account password</label>
-                    <input id="remove_mail_current_password" type="password" name="current_password" class="inp" autocomplete="current-password" required>
-                    <?php if ($errors->has('current_password')): ?><p class="mt-1 text-sm text-red-300"><?= e($errors->first('current_password')) ?></p><?php endif; ?>
-                </div>
-                <button type="submit" class="btn">Remove Gmail settings</button>
-            </form>
+            <p class="mb-2 text-sm text-amber-300">Gmail API is not configured. Add these variables to the Render web service and redeploy:</p>
+            <ul class="mb-4 list-disc pl-5 text-sm text-gray-400">
+                <li><code>MAIL_MAILER=gmail_api</code></li>
+                <li><code>GMAIL_FROM_ADDRESS</code></li>
+                <li><code>GMAIL_OAUTH_CLIENT_ID</code></li>
+                <li><code>GMAIL_OAUTH_CLIENT_SECRET</code></li>
+                <li><code>GMAIL_OAUTH_REFRESH_TOKEN</code></li>
+            </ul>
         <?php endif; ?>
     </section>
     <section class="card">

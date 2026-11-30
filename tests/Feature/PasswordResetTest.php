@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\MailSettings;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -18,6 +17,15 @@ beforeEach(function () {
         'username' => 'test_admin',
         'role' => 'admin',
         'password' => 'current-password-123',
+    ]);
+
+    config([
+        'mail.default' => 'gmail_api',
+        'services.gmail.client_id' => 'test-client-id',
+        'services.gmail.client_secret' => 'test-client-secret',
+        'services.gmail.refresh_token' => 'test-refresh-token',
+        'services.gmail.from_address' => 'sender@gmail.com',
+        'mail.from.address' => 'sender@gmail.com',
     ]);
 });
 
@@ -40,10 +48,6 @@ test('login page links to password recovery and recovery page accepts an email',
 
 test('password reset link is sent to the account email', function () {
     Notification::fake();
-    MailSettings::create([
-        'smtp_username' => 'sender@gmail.com',
-        'smtp_password' => 'abcdefghijklmnop',
-    ]);
 
     $this->from(route('password.request'))
         ->post(route('password.email'), ['email' => strtoupper($this->user->email)])
@@ -51,10 +55,9 @@ test('password reset link is sent to the account email', function () {
         ->assertSessionHas('status', 'If an account uses that email address, a password reset link has been sent.');
 
     Notification::assertSentTo($this->user, ResetPassword::class);
-    expect(Config::get('mail.default'))->toBe('smtp')
-        ->and(Config::get('mail.mailers.smtp.host'))->toBe('smtp.gmail.com')
-        ->and(Config::get('mail.mailers.smtp.username'))->toBe('sender@gmail.com')
-        ->and(Config::get('mail.mailers.smtp.password'))->toBe('abcdefghijklmnop');
+    expect(Config::get('mail.default'))->toBe('gmail_api')
+        ->and(Config::get('mail.from.address'))->toBe('sender@gmail.com')
+        ->and(Config::get('services.gmail.client_id'))->toBe('test-client-id');
 });
 
 test('reset request response does not reveal whether an email is registered', function () {
@@ -70,6 +73,12 @@ test('reset request response does not reveal whether an email is registered', fu
 
 test('password reset request does not send until gmail settings are configured', function () {
     Notification::fake();
+    config([
+        'mail.default' => 'log',
+        'services.gmail.client_id' => null,
+        'services.gmail.client_secret' => null,
+        'services.gmail.refresh_token' => null,
+    ]);
 
     $this->from(route('password.request'))
         ->post(route('password.email'), ['email' => $this->user->email])

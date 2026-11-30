@@ -3,14 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Mail\StaffAccountSetupMail;
-use App\Models\MailSettings;
+use App\Mail\Transport\GmailApiTransport;
 use App\Models\User;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
@@ -47,10 +46,9 @@ class StaffAccountController extends Controller
             'email' => ['required', 'string', 'email', 'regex:/^[^@\s]+@gmail\.com$/i', 'max:255', 'unique:users,email'],
         ]);
 
-        $settings = MailSettings::current();
-        if (! $settings) {
+        if (! GmailApiTransport::isConfigured()) {
             return back()->withInput()->withErrors([
-                'email' => 'Configure Gmail sending in Profile before creating staff accounts.',
+                'email' => 'Configure Gmail API OAuth credentials in Render before creating staff accounts.',
             ]);
         }
 
@@ -71,7 +69,7 @@ class StaffAccountController extends Controller
             'must_set_password' => true,
         ]);
 
-        if (! $this->sendSetupEmail($staffAccount, $settings)) {
+        if (! $this->sendSetupEmail($staffAccount)) {
             return redirect()->route('staff')->withErrors([
                 'email' => 'The staff account was created, but the setup email could not be sent. Use Resend Setup Email to try again.',
             ]);
@@ -115,14 +113,11 @@ class StaffAccountController extends Controller
             abort(404);
         }
 
-        $settings = MailSettings::current();
-        if (! $settings) {
+        if (! GmailApiTransport::isConfigured()) {
             return back()->withErrors([
-                'email' => 'Configure Gmail sending in Profile before sending password reset emails.',
+                'email' => 'Configure Gmail API OAuth credentials in Render before sending password reset emails.',
             ]);
         }
-
-        $settings->configureMailer();
 
         try {
             $status = Password::sendResetLink(['email' => $user->email]);
@@ -133,7 +128,7 @@ class StaffAccountController extends Controller
             ]);
 
             return back()->withErrors([
-                'email' => 'The password reset email could not be sent. Check the Gmail sending settings and try again.',
+                'email' => 'The password reset email could not be sent. Check the Gmail API OAuth settings and try again.',
             ]);
         }
 
@@ -155,16 +150,15 @@ class StaffAccountController extends Controller
             abort(404);
         }
 
-        $settings = MailSettings::current();
-        if (! $settings) {
+        if (! GmailApiTransport::isConfigured()) {
             return back()->withErrors([
-                'email' => 'Configure Gmail sending in Profile before resending account setup emails.',
+                'email' => 'Configure Gmail API OAuth credentials in Render before resending account setup emails.',
             ]);
         }
 
-        if (! $this->sendSetupEmail($user, $settings)) {
+        if (! $this->sendSetupEmail($user)) {
             return back()->withErrors([
-                'email' => 'The setup email could not be sent. Check the Gmail sending settings and try again.',
+                'email' => 'The setup email could not be sent. Check the Gmail API OAuth settings and try again.',
             ]);
         }
 
@@ -183,11 +177,10 @@ class StaffAccountController extends Controller
         return redirect()->route('staff')->with('status', 'Staff account permanently deleted.');
     }
 
-    private function sendSetupEmail(User $user, MailSettings $settings): bool
+    private function sendSetupEmail(User $user): bool
     {
         Password::deleteToken($user);
         $token = Password::createToken($user);
-        $settings->configureMailer();
 
         try {
             Mail::to($user->email)->send(new StaffAccountSetupMail($user, $token));

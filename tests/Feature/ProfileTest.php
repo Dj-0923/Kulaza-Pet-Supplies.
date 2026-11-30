@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\MailSettings;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -26,8 +25,8 @@ test('authenticated users can view their profile and change password', function 
         ->assertSee('Test Admin')
         ->assertSee('Save profile')
         ->assertSee('name="email"', false)
-        ->assertSee('Google App Password')
-        ->assertSee('Gmail sending setup')
+        ->assertSee('Gmail API sending setup')
+        ->assertSee('GMAIL_OAUTH_CLIENT_ID')
         ->assertSee('data-toggle-password', false)
         ->assertSee('aria-hidden="true" class="hidden"><path d="M2 12s3.6-7', false)
         ->assertSee('data-eye-off viewBox="0 0 24 24"', false)
@@ -47,56 +46,26 @@ test('authenticated users can view their profile and change password', function 
     expect(Hash::check('new-password-456', $this->user->fresh()->password))->toBeTrue();
 });
 
-test('admins can save gmail app password encrypted and update smtp configuration', function () {
-    $this->put(route('profile.mail-settings.update'), [
-        'smtp_username' => 'Admin@Gmail.com',
-        'smtp_password' => 'abcd efgh ijkl mnop',
-        'current_password' => 'current-password-123',
-    ])->assertRedirect(route('profile'))
-        ->assertSessionHas('status', 'Gmail sending settings saved.');
-
-    $settings = MailSettings::current();
-    expect($settings->smtp_username)->toBe('admin@gmail.com')
-        ->and($settings->smtp_password)->toBe('abcdefghijklmnop')
-        ->and($settings->getRawOriginal('smtp_password'))->not->toBe('abcdefghijklmnop');
+test('profile shows Gmail API as configured only when OAuth credentials are present', function () {
+    config([
+        'mail.default' => 'gmail_api',
+        'mail.from.address' => 'sender@gmail.com',
+        'services.gmail.client_id' => 'test-client-id',
+        'services.gmail.client_secret' => 'test-client-secret',
+        'services.gmail.refresh_token' => 'test-refresh-token',
+        'services.gmail.from_address' => 'sender@gmail.com',
+    ]);
 
     $this->get(route('profile'))
         ->assertOk()
-        ->assertSee('Gmail is configured for admin@gmail.com')
-        ->assertDontSee('abcdefghijklmnop');
-});
+        ->assertSee('Gmail API is configured to send as sender@gmail.com.')
+        ->assertDontSee('test-client-secret');
 
-test('gmail settings require the admin current password and valid credentials', function () {
-    $this->from(route('profile'))->put(route('profile.mail-settings.update'), [
-        'smtp_username' => 'admin@gmail.com',
-        'smtp_password' => 'abcdefghijklmnop',
-        'current_password' => 'wrong-password',
-    ])->assertRedirect(route('profile'))
-        ->assertSessionHasErrors('current_password');
+    config(['services.gmail.refresh_token' => null]);
 
-    $this->from(route('profile'))->put(route('profile.mail-settings.update'), [
-        'smtp_username' => 'not-an-email',
-        'smtp_password' => 'too-short',
-        'current_password' => 'current-password-123',
-    ])->assertRedirect(route('profile'))
-        ->assertSessionHasErrors(['smtp_username', 'smtp_password'])
-        ->assertSessionMissing('_old_input.smtp_password');
-
-    expect(MailSettings::current())->toBeNull();
-});
-
-test('admins can remove gmail settings after confirming their password', function () {
-    MailSettings::create([
-        'smtp_username' => 'admin@gmail.com',
-        'smtp_password' => 'abcdefghijklmnop',
-    ]);
-
-    $this->delete(route('profile.mail-settings.destroy'), [
-        'current_password' => 'current-password-123',
-    ])->assertRedirect(route('profile'))
-        ->assertSessionHas('status');
-
-    expect(MailSettings::current())->toBeNull();
+    $this->get(route('profile'))
+        ->assertOk()
+        ->assertSee('Gmail API is not configured.');
 });
 
 test('users can update their name and username', function () {
@@ -207,11 +176,6 @@ test('staff cannot access profile pages or profile actions', function () {
         'name' => 'Changed Name',
         'username' => 'changed_name',
         'email' => 'test-staff@kulaza.local',
-    ])->assertForbidden();
-    $this->put(route('profile.mail-settings.update'), [
-        'smtp_username' => 'attacker@gmail.com',
-        'smtp_password' => 'abcdefghijklmnop',
-        'current_password' => 'current-password-123',
     ])->assertForbidden();
     $this->put(route('profile.password'), [
         'current_password' => 'current-password-123',

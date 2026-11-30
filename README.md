@@ -36,10 +36,11 @@ This project includes a Docker setup for a Render Web Service and uses PostgreSQ
    - `DB_CONNECTION=pgsql`
    - `DB_URL` set to the PostgreSQL **Internal Database URL**
 
-   Keep `APP_KEY` and the database URL secret; do not commit them to the repository.
+   Keep `APP_KEY`, OAuth credentials, and the database URL secret; do not commit them to the repository.
    The application honors Render's forwarded HTTPS protocol and port when generating URLs.
 4. Leave **Docker Command** and **Pre-Deploy Command** blank. The container entrypoint runs database migrations and starts Apache.
 5. To create the initial administrator without shell access, temporarily set `ADMIN_NAME`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD` as service environment variables. The entrypoint runs `php artisan app:sync-admin` on startup; remove these variables after signing in so the password is not reset on later restarts.
+6. Configure Gmail API OAuth as described in [Gmail API email setup](#gmail-api-email-setup), then set the OAuth values as Render environment variables. Do not use a Gmail App Password; Render's free web service cannot reach Gmail SMTP.
 
 The container serves Laravel's `public` directory on Render's `PORT`. Product uploads are stored under `public/uploads`; configure persistent or external file storage before relying on uploaded files in production.
 
@@ -52,7 +53,27 @@ python -m pip install -r scripts/requirements-render-import.txt
 python scripts/import_render_data.py
 ```
 
-The script asks for the Render **External Database URL** with hidden input. Do not share or commit that URL. It imports categories, brands, products, price history, transactions, and transaction items only; it refuses to import if those Render tables already contain data. It does not import users, Gmail settings, sessions, or temporary tokens. Product images are included in `public/uploads/products`; future uploads still need persistent or external storage.
+The script asks for the Render **External Database URL** with hidden input. Do not share or commit that URL. It imports categories, brands, products, price history, transactions, and transaction items only; it refuses to import if those Render tables already contain data. It does not import users, sessions, or temporary tokens. Gmail OAuth credentials are configured separately as Render environment variables. Product images are included in `public/uploads/products`; future uploads still need persistent or external storage.
+
+### Gmail API email setup
+
+The app sends password-reset and staff-setup email through the Gmail API over HTTPS.
+
+1. In Google Cloud Console, create a project and enable the **Gmail API**.
+2. Configure the OAuth consent screen as **External**. Add the Gmail account that will send email as a test user. For a demo, the app can remain in Testing.
+3. Create an OAuth client ID. Add `https://developers.google.com/oauthplayground` as an authorized redirect URI.
+4. Open Google OAuth Playground, select its settings gear, enable **Use your own OAuth credentials**, and enter the OAuth client ID and secret.
+5. In Step 1, use the scope `https://www.googleapis.com/auth/gmail.send` and authorize with the sender Gmail account. In Step 2, exchange the code and copy the refresh token. Keep it private.
+6. Add these values to the Render web service environment and redeploy:
+
+   - `MAIL_MAILER=gmail_api`
+   - `GMAIL_FROM_ADDRESS` set to the same Gmail account authorized in OAuth
+   - `GMAIL_OAUTH_CLIENT_ID`
+   - `GMAIL_OAUTH_CLIENT_SECRET`
+   - `GMAIL_OAUTH_REFRESH_TOKEN`
+   - `LOG_CHANNEL=stderr`
+
+   Never paste OAuth secrets or the refresh token into source control or chat. If the OAuth app remains in Testing, Google may expire its refresh token after seven days; generate a new token and update Render when that happens.
 
 ## Local account setup
 
@@ -74,7 +95,7 @@ Enter the current administrator username, then the new account details when prom
 
 Administrators create staff accounts using a `@gmail.com` address. Gmail sending must be configured from Profile before creating an account. The staff member receives their username and a one-time password setup link that expires after 60 minutes; they must choose their own password before they can sign in. Administrators can resend the setup email from Staff Accounts.
 
-Administrators can save a recovery email on the Profile page; changing it requires the current password. To configure Gmail delivery, open Profile → Gmail sending setup and enter the Gmail address and a Google App Password (not the regular Google password), then confirm the Kulaza account password. The App Password is stored encrypted in the database and is never shown again. Laravel's `APP_KEY` must remain private and backed up because it is used to decrypt the saved credential. On the login page, use **Forgot password?** to request a time-limited reset link. The local `app:update-admin` command remains available if email recovery is unavailable.
+Administrators can save a recovery email on the Profile page; changing it requires the current password. Gmail API readiness is shown on Profile; configure its OAuth credentials in Render rather than saving an App Password in the app. On the login page, use **Forgot password?** to request a time-limited reset link. The local `app:update-admin` command remains available if email recovery is unavailable.
 
 ## Learning Laravel
 

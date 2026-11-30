@@ -2,13 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\MailSettings;
+use App\Mail\Transport\GmailApiTransport;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class PasswordResetController extends Controller
 {
@@ -27,18 +29,23 @@ class PasswordResetController extends Controller
             'email' => ['required', 'string', 'email'],
         ]);
 
-        $settings = MailSettings::current();
-        if ($settings) {
-            $settings->configureMailer();
-        }
+        if (! GmailApiTransport::isConfigured()) {
+            $message = 'Email recovery is not configured yet. Please contact an administrator.';
+        } else {
+            try {
+                Password::sendResetLink($request->only('email'));
 
-        if ($settings) {
-            Password::sendResetLink($request->only('email'));
-        }
+                $message = 'If an account uses that email address, a password reset link has been sent.';
+            } catch (TransportExceptionInterface $exception) {
+                Log::error('Password reset email could not be delivered.', [
+                    'exception' => $exception->getMessage(),
+                ]);
 
-        $message = $settings
-            ? 'If an account uses that email address, a password reset link has been sent.'
-            : 'Email recovery is not configured yet. Please contact an administrator.';
+                return back()->withErrors([
+                    'email' => 'The password reset email could not be sent. Please contact an administrator.',
+                ]);
+            }
+        }
 
         return back()->with('status', $message);
     }
