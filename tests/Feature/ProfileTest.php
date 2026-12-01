@@ -26,6 +26,7 @@ test('authenticated users can view their profile and change password', function 
         ->assertSee('Save profile')
         ->assertSee('name="email"', false)
         ->assertSee('Gmail API sending setup')
+        ->assertDontSee('Gmail OAuth credentials are stored as Render environment variables and are never shown here.')
         ->assertSee('GMAIL_OAUTH_CLIENT_ID')
         ->assertSee('data-toggle-password', false)
         ->assertSee('aria-hidden="true" class="hidden"><path d="M2 12s3.6-7', false)

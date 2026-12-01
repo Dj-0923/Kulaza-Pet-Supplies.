@@ -48,7 +48,6 @@ include resource_path('views/layouts/header.php');
     </section>
     <section class="card">
         <h2 class="font-semibold mb-1">Gmail API sending setup</h2>
-        <p class="text-sm text-gray-400 mb-4">Gmail OAuth credentials are stored as Render environment variables and are never shown here.</p>
         <?php if (\App\Mail\Transport\GmailApiTransport::isConfigured()): ?>
             <p class="mb-4 text-sm text-green-300" role="status">Gmail API is configured to send as <?= e(config('mail.from.address')) ?>.</p>
         <?php else: ?>
