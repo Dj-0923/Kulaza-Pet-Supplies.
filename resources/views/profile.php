@@ -36,7 +36,13 @@ include resource_path('views/layouts/header.php');
             </div>
             <div>
                 <label class="lbl" for="profile_current_password">Current password</label>
-                <input id="profile_current_password" type="password" name="current_password" class="inp" autocomplete="current-password">
+                <div class="relative">
+                    <input id="profile_current_password" type="password" name="current_password" class="inp pr-12" autocomplete="current-password">
+                    <button type="button" class="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-gray-400 hover:text-white" data-toggle-password="#profile_current_password" aria-label="Show current password" aria-pressed="false">
+                        <svg data-eye viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="hidden"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <svg data-eye-off viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 3 18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a14.8 14.8 0 0 1-4 4.7"/><path d="M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1 0 2-.2 2.8-.5"/></svg>
+                    </button>
+                </div>
                 <?php if ($errors->has('current_password')): ?><p class="mt-1 text-sm text-red-300"><?= e($errors->first('current_password')) ?></p><?php endif; ?>
             </div>
             <div>
@@ -45,21 +51,6 @@ include resource_path('views/layouts/header.php');
             </div>
             <button type="submit" class="btn">Save profile</button>
         </form>
-    </section>
-    <section class="card">
-        <h2 class="font-semibold mb-1">Gmail API sending setup</h2>
-        <?php if (\App\Mail\Transport\GmailApiTransport::isConfigured()): ?>
-            <p class="mb-4 text-sm text-green-300" role="status">Gmail API is configured to send as <?= e(config('mail.from.address')) ?>.</p>
-        <?php else: ?>
-            <p class="mb-2 text-sm text-amber-300">Gmail API is not configured. Add these variables to the Render web service and redeploy:</p>
-            <ul class="mb-4 list-disc pl-5 text-sm text-gray-400">
-                <li><code>MAIL_MAILER=gmail_api</code></li>
-                <li><code>GMAIL_FROM_ADDRESS</code></li>
-                <li><code>GMAIL_OAUTH_CLIENT_ID</code></li>
-                <li><code>GMAIL_OAUTH_CLIENT_SECRET</code></li>
-                <li><code>GMAIL_OAUTH_REFRESH_TOKEN</code></li>
-            </ul>
-        <?php endif; ?>
     </section>
     <section class="card">
         <h2 class="font-semibold mb-1">Change password</h2>

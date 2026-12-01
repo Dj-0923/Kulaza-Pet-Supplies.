@@ -25,9 +25,8 @@ test('authenticated users can view their profile and change password', function 
         ->assertSee('Test Admin')
         ->assertSee('Save profile')
         ->assertSee('name="email"', false)
-        ->assertSee('Gmail API sending setup')
-        ->assertDontSee('Gmail OAuth credentials are stored as Render environment variables and are never shown here.')
-        ->assertSee('GMAIL_OAUTH_CLIENT_ID')
+        ->assertDontSee('Gmail API sending setup')
+        ->assertSee('data-toggle-password="#profile_current_password"', false)
         ->assertSee('data-toggle-password', false)
         ->assertSee('aria-hidden="true" class="hidden"><path d="M2 12s3.6-7', false)
         ->assertSee('data-eye-off viewBox="0 0 24 24"', false)
@@ -47,7 +46,7 @@ test('authenticated users can view their profile and change password', function 
     expect(Hash::check('new-password-456', $this->user->fresh()->password))->toBeTrue();
 });
 
-test('profile shows Gmail API as configured only when OAuth credentials are present', function () {
+test('profile does not display Gmail API configuration', function () {
     config([
         'mail.default' => 'gmail_api',
         'mail.from.address' => 'sender@gmail.com',
@@ -59,14 +58,9 @@ test('profile shows Gmail API as configured only when OAuth credentials are pres
 
     $this->get(route('profile'))
         ->assertOk()
-        ->assertSee('Gmail API is configured to send as sender@gmail.com.')
-        ->assertDontSee('test-client-secret');
-
-    config(['services.gmail.refresh_token' => null]);
-
-    $this->get(route('profile'))
-        ->assertOk()
-        ->assertSee('Gmail API is not configured.');
+        ->assertDontSee('Gmail API sending setup')
+        ->assertDontSee('Gmail API is configured to send as sender@gmail.com.')
+        ->assertDontSee('Gmail API is not configured.');
 });
 
 test('users can update their name and username', function () {
