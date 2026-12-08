@@ -69,6 +69,7 @@ include resource_path('views/layouts/header.php');
     <h2 id="transaction-print-title"></h2>
     <p id="transaction-print-summary"></p>
     <table id="transaction-print-history" class="hidden">
+        <colgroup><col style="width:14%"><col style="width:16%"><col style="width:39%"><col style="width:11%"><col style="width:9%"><col style="width:11%"></colgroup>
         <thead><tr><th>Transaction No.</th><th>Customer</th><th>Items</th><th>Payment Method</th><th>Total</th><th>Date</th></tr></thead>
         <tbody id="transaction-print-history-rows"></tbody>
     </table>
@@ -96,6 +97,10 @@ include resource_path('views/layouts/header.php');
         #transaction-print-report[data-print-mode="history"] #transaction-print-records,
         #transaction-print-report[data-print-mode="details"] #transaction-print-history { display: none !important; }
         #transaction-print-report[data-print-mode="history"] #transaction-print-history { display: table !important; }
+        #transaction-print-history { table-layout: fixed; }
+        #transaction-print-history td { overflow-wrap: anywhere; }
+        #transaction-print-history th:last-child,
+        #transaction-print-history td:last-child { white-space: nowrap; }
         #transaction-print-report h2 { margin: 0 0 6px; font-size: 18pt; }
         #transaction-print-report p { margin: 0 0 10px; font-size: 9pt; }
         #transaction-print-report .transaction-print-record { margin: 16px 0; padding-bottom: 14px; border-bottom: 1px solid #bbb; break-inside: avoid; page-break-inside: avoid; }

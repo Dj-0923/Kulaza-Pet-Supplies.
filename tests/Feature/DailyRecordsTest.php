@@ -327,6 +327,8 @@ test('transaction history search date and payment controls filter existing rows'
         ->assertSee('Print')
         ->assertSee('window.print()', false)
         ->assertSee('id="transaction-print-history"', false)
+        ->assertSee('#transaction-print-history th:last-child', false)
+        ->assertSee('table-layout: fixed', false)
         ->assertSee('id="transaction-print-records"', false)
         ->assertSee('printTransactionHistory(visibleRows())', false)
         ->assertSee('excelDateCell', false)
