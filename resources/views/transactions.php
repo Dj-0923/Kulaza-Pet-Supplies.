@@ -23,6 +23,7 @@ include resource_path('views/layouts/header.php');
         </select>
         <button type="button" id="clear-transaction-filters" class="btn-dark">Clear</button>
         <button type="button" id="export-transactions" class="btn-dark" <?= !$transactions ? 'disabled' : '' ?>>Export CSV</button>
+        <button type="button" id="print-transactions" class="btn-dark" <?= !$transactions ? 'disabled' : '' ?>>Print</button>
     </div>
     <p id="transaction-filter-status" class="text-xs text-gray-400 mb-3" role="status" aria-live="polite">Showing <?= count($transactions) ?> of <?= count($transactions) ?> transactions</p>
     <div class="overflow-x-auto">
@@ -65,20 +66,9 @@ include resource_path('views/layouts/header.php');
     </div>
 </div>
 <section id="transaction-print-report" class="hidden">
-    <h2>Transaction Details</h2>
-    <p id="transaction-print-number"></p>
-    <div class="transaction-print-meta">
-        <p><strong>Customer:</strong> <span id="transaction-print-customer"></span></p>
-        <p><strong>Payment Method:</strong> <span id="transaction-print-payment"></span></p>
-        <p><strong>Date:</strong> <span id="transaction-print-date"></span></p>
-        <p id="transaction-print-reference-wrap"><strong>Reference No.:</strong> <span id="transaction-print-reference"></span></p>
-    </div>
-    <table>
-        <thead><tr><th>Item</th><th>Quantity</th><th>Unit</th><th>Subtotal</th></tr></thead>
-        <tbody id="transaction-print-item-rows"></tbody>
-    </table>
-    <p id="transaction-print-total" class="transaction-print-total"></p>
-    <p id="transaction-print-timestamp"></p>
+    <h2 id="transaction-print-title"></h2>
+    <p id="transaction-print-summary"></p>
+    <div id="transaction-print-records"></div>
 </section>
 <style>
     @media print {
@@ -101,12 +91,15 @@ include resource_path('views/layouts/header.php');
         }
         #transaction-print-report h2 { margin: 0 0 6px; font-size: 18pt; }
         #transaction-print-report p { margin: 0 0 10px; font-size: 9pt; }
-        #transaction-print-report .transaction-print-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 20px; margin: 16px 0; }
+        #transaction-print-report .transaction-print-record { margin: 16px 0; padding-bottom: 14px; border-bottom: 1px solid #bbb; break-inside: avoid; page-break-inside: avoid; }
+        #transaction-print-report h3 { margin: 0 0 8px; font-size: 12pt; }
+        #transaction-print-report .transaction-print-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 20px; margin: 10px 0; }
+        #transaction-print-report .transaction-print-meta p { margin: 0; }
         #transaction-print-report table { width: 100%; border-collapse: collapse; font-size: 9pt; }
         #transaction-print-report th,
         #transaction-print-report td { border: 1px solid #444; padding: 6px; text-align: left; vertical-align: top; }
         #transaction-print-report th { background: #eee !important; }
-        #transaction-print-report .transaction-print-total { margin-top: 12px; text-align: right; font-size: 12pt; font-weight: bold; }
+        #transaction-print-report .transaction-print-total { margin-top: 10px; text-align: right; font-size: 11pt; font-weight: bold; }
     }
 </style>
 <?php if ($transactions): ?>
@@ -140,6 +133,7 @@ include resource_path('views/layouts/header.php');
         const payment = document.getElementById('transaction-payment');
         const status = document.getElementById('transaction-filter-status');
         const exportButton = document.getElementById('export-transactions');
+        const printHistoryButton = document.getElementById('print-transactions');
         const rows = [...document.querySelectorAll('[data-transaction-row]')];
         const empty = document.getElementById('transaction-no-matches');
         const transactionRows = document.getElementById('transaction-rows');
@@ -195,33 +189,69 @@ include resource_path('views/layouts/header.php');
             menu.style.top = `${top}px`;
             menu.style.left = `${left}px`;
         };
-        const printTransaction = row => {
-            const printBody = document.getElementById('transaction-print-item-rows');
-            printBody.replaceChildren();
-            JSON.parse(row.dataset.items).forEach(item => {
-                const values = [
-                    item.name,
-                    String(item.quantity),
-                    item.unit,
-                    `₱${Number(item.subtotal).toLocaleString('en-PH', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`,
-                ];
-                const printRow = document.createElement('tr');
-                values.forEach(value => {
-                    const cell = document.createElement('td');
-                    cell.textContent = value;
-                    printRow.appendChild(cell);
+        const printTransactions = (records, title) => {
+            const report = document.getElementById('transaction-print-records');
+            report.replaceChildren();
+            records.forEach(row => {
+                const record = document.createElement('article');
+                record.className = 'transaction-print-record';
+                const heading = document.createElement('h3');
+                heading.textContent = `Transaction No.: ${row.dataset.transactionNo}`;
+                record.appendChild(heading);
+
+                const meta = document.createElement('div');
+                meta.className = 'transaction-print-meta';
+                [
+                    ['Customer', row.dataset.customer],
+                    ['Payment Method', row.dataset.paymentMethod],
+                    ['Date', row.dataset.date],
+                    ...(row.dataset.referenceNumber ? [['Reference No.', row.dataset.referenceNumber]] : []),
+                ].forEach(([label, value]) => {
+                    const line = document.createElement('p');
+                    const strong = document.createElement('strong');
+                    strong.textContent = `${label}: `;
+                    line.append(strong, document.createTextNode(value));
+                    meta.appendChild(line);
                 });
-                printBody.appendChild(printRow);
+                record.appendChild(meta);
+
+                const table = document.createElement('table');
+                const head = document.createElement('thead');
+                const headingRow = document.createElement('tr');
+                ['Item', 'Quantity', 'Unit', 'Subtotal'].forEach(label => {
+                    const cell = document.createElement('th');
+                    cell.textContent = label;
+                    headingRow.appendChild(cell);
+                });
+                head.appendChild(headingRow);
+                table.appendChild(head);
+                const body = document.createElement('tbody');
+                JSON.parse(row.dataset.items).forEach(item => {
+                    const itemRow = document.createElement('tr');
+                    [
+                        item.name,
+                        String(item.quantity),
+                        item.unit,
+                        `₱${Number(item.subtotal).toLocaleString('en-PH', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`,
+                    ].forEach(value => {
+                        const cell = document.createElement('td');
+                        cell.textContent = value;
+                        itemRow.appendChild(cell);
+                    });
+                    body.appendChild(itemRow);
+                });
+                table.appendChild(body);
+                record.appendChild(table);
+
+                const total = document.createElement('p');
+                total.className = 'transaction-print-total';
+                total.textContent = `Total: ₱${Number(row.dataset.total).toLocaleString('en-PH', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+                record.appendChild(total);
+                report.appendChild(record);
             });
-            document.getElementById('transaction-print-number').textContent = `Transaction No.: ${row.dataset.transactionNo}`;
-            document.getElementById('transaction-print-customer').textContent = row.dataset.customer;
-            document.getElementById('transaction-print-payment').textContent = row.dataset.paymentMethod;
-            document.getElementById('transaction-print-date').textContent = row.dataset.date;
-            document.getElementById('transaction-print-reference').textContent = row.dataset.referenceNumber;
-            document.getElementById('transaction-print-reference-wrap').hidden = !row.dataset.referenceNumber;
-            document.getElementById('transaction-print-total').textContent =
-                `Total: ₱${Number(row.dataset.total).toLocaleString('en-PH', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-            document.getElementById('transaction-print-timestamp').textContent = `Printed ${new Date().toLocaleString()}`;
+            document.getElementById('transaction-print-title').textContent = title;
+            document.getElementById('transaction-print-summary').textContent =
+                `${records.length} ${records.length === 1 ? 'transaction' : 'transactions'} · Printed ${new Date().toLocaleString()}`;
             window.print();
         };
         transactionRows.addEventListener('click', event => {
@@ -239,7 +269,7 @@ include resource_path('views/layouts/header.php');
             if (printButton) {
                 const row = printButton.closest('[data-transaction-row]');
                 closeActionMenus();
-                printTransaction(row);
+                printTransactions([row], 'Transaction Details');
                 return;
             }
             const detailsButton = event.target.closest('[data-view-transaction]');
@@ -278,12 +308,17 @@ include resource_path('views/layouts/header.php');
             empty.hidden = visible > 0;
             status.textContent = `Showing ${visible} of ${rows.length} transactions`;
             exportButton.disabled = visible === 0;
+            printHistoryButton.disabled = visible === 0;
         };
         const visibleRows = () => rows.filter(row => !row.hidden);
-        const csvCell = value => {
+        const csvCell = (value, allowDateFormula = false) => {
             let text = String(value ?? '');
-            if (/^[\u0000-\u0020]*[=+\-@]/.test(text)) text = `'${text}`;
+            if (!allowDateFormula && /^[\u0000-\u0020]*[=+\-@]/.test(text)) text = `'${text}`;
             return `"${text.replace(/"/g, '""')}"`;
+        };
+        const excelDateCell = value => {
+            const dateValue = String(value ?? '');
+            return /^\d{4}-\d{2}-\d{2}$/.test(dateValue) ? `="${dateValue}"` : dateValue;
         };
         exportButton.addEventListener('click', () => {
             const records = visibleRows().map(row => {
@@ -297,13 +332,16 @@ include resource_path('views/layouts/header.php');
                     row.dataset.paymentMethod,
                     row.dataset.referenceNumber,
                     Number(row.dataset.total).toFixed(2),
-                    row.dataset.date,
+                    excelDateCell(row.dataset.date),
                 ];
             });
             const csv = [
                 ['Transaction No.', 'Customer', 'Items', 'Payment Method', 'Reference No.', 'Total', 'Date'],
                 ...records,
-            ].map(record => record.map(csvCell).join(',')).join('\r\n');
+            ].map(record => record.map((value, index) => {
+                const isExcelDate = index === 6 && /^="\d{4}-\d{2}-\d{2}"$/.test(String(value));
+                return csvCell(value, isExcelDate);
+            }).join(',')).join('\r\n');
             const url = URL.createObjectURL(new Blob(['\uFEFF', csv], {type: 'text/csv;charset=utf-8'}));
             const link = document.createElement('a');
             link.href = url;
@@ -312,6 +350,9 @@ include resource_path('views/layouts/header.php');
             link.click();
             link.remove();
             setTimeout(() => URL.revokeObjectURL(url), 0);
+        });
+        printHistoryButton.addEventListener('click', () => {
+            printTransactions(visibleRows(), 'Transaction History');
         });
         search.addEventListener('input', render);
         date.addEventListener('change', render);
