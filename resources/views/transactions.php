@@ -3,6 +3,7 @@
 /** @var array $transactions */
 $payments = array_values(array_unique(array_column($transactions, 'payment')));
 sort($payments, SORT_NATURAL | SORT_FLAG_CASE);
+$currentYear = (int) now()->format('Y');
 $pageTitle = 'Transaction History';
 include resource_path('views/layouts/header.php');
 ?>
@@ -140,11 +141,36 @@ include resource_path('views/layouts/header.php');
 <div id="transactionOutputModal" class="hidden fixed inset-0 z-[70] items-center justify-center p-4 backdrop-blur-sm" style="background:rgba(4,7,4,.82)" role="dialog" aria-modal="true" aria-labelledby="transactionOutputTitle" aria-describedby="transactionOutputDescription">
     <div class="card w-full max-w-md" style="background:#141914;padding:24px;box-shadow:0 24px 80px rgba(0,0,0,.55)">
         <h2 id="transactionOutputTitle" class="text-xl font-bold"></h2>
-        <p id="transactionOutputDescription" class="mt-2 mb-4 text-sm text-gray-400">Choose a month to include only that month's transactions, or choose All months for the full history. This choice ignores the current table filters.</p>
-        <label class="lbl" for="transaction-output-month">Records to include</label>
-        <select id="transaction-output-month" class="inp">
-            <option value="all">All months</option>
-        </select>
+        <p id="transactionOutputDescription" class="mt-2 mb-4 text-sm text-gray-400">Choose a month and year to include matching transactions, or choose All months for the full history. This choice ignores the current table filters.</p>
+        <div class="grid grid-cols-2 gap-3">
+            <div>
+                <label class="lbl" for="transaction-output-month">Month</label>
+                <select id="transaction-output-month" class="inp">
+                    <option value="all">All months</option>
+                    <option value="01">January</option>
+                    <option value="02">February</option>
+                    <option value="03">March</option>
+                    <option value="04">April</option>
+                    <option value="05">May</option>
+                    <option value="06">June</option>
+                    <option value="07">July</option>
+                    <option value="08">August</option>
+                    <option value="09">September</option>
+                    <option value="10">October</option>
+                    <option value="11">November</option>
+                    <option value="12">December</option>
+                </select>
+            </div>
+            <div>
+                <label class="lbl" for="transaction-output-year">Year</label>
+                <select id="transaction-output-year" class="inp">
+                    <?php for ($year = 2025; $year <= $currentYear; $year++): ?>
+                        <option value="<?= e($year) ?>" <?= $year === $currentYear ? 'selected' : '' ?>><?= e($year) ?></option>
+                    <?php endfor; ?>
+                </select>
+            </div>
+        </div>
+        <p id="transaction-output-empty" class="mt-3 text-sm text-red-300 hidden" role="status">No transactions found for the selected month and year.</p>
         <div class="mt-5 flex justify-end gap-3">
             <button type="button" id="cancel-transaction-output" class="btn-dark">Cancel</button>
             <button type="button" id="confirm-transaction-output" class="btn">Continue</button>
@@ -162,6 +188,8 @@ include resource_path('views/layouts/header.php');
         const printHistoryButton = document.getElementById('print-transactions');
         const outputModal = document.getElementById('transactionOutputModal');
         const outputMonthSelect = document.getElementById('transaction-output-month');
+        const outputYearSelect = document.getElementById('transaction-output-year');
+        const outputEmptyMessage = document.getElementById('transaction-output-empty');
         const rows = [...document.querySelectorAll('[data-transaction-row]')];
         const empty = document.getElementById('transaction-no-matches');
         const transactionRows = document.getElementById('transaction-rows');
@@ -169,12 +197,15 @@ include resource_path('views/layouts/header.php');
         let activeDetailsButton = null;
         let pendingOutputAction = null;
         let outputTrigger = null;
-        [...new Set(rows.map(row => row.dataset.date.slice(0, 7)))].sort().reverse().forEach(value => {
-            const option = document.createElement('option');
-            option.value = value;
-            option.textContent = new Date(`${value}-01T00:00:00`).toLocaleDateString(undefined, {month: 'long', year: 'numeric'});
-            outputMonthSelect.appendChild(option);
-        });
+        const updateOutputSelection = () => {
+            const allMonths = outputMonthSelect.value === 'all';
+            outputYearSelect.disabled = allMonths;
+            const hasRecords = allMonths || rows.some(row =>
+                row.dataset.date.slice(0, 7) === `${outputYearSelect.value}-${outputMonthSelect.value}`
+            );
+            outputEmptyMessage.classList.toggle('hidden', hasRecords);
+            document.getElementById('confirm-transaction-output').disabled = !hasRecords;
+        };
         const closeOutputModal = (restoreFocus = false) => {
             outputModal.classList.add('hidden');
             outputModal.classList.remove('flex');
@@ -186,6 +217,7 @@ include resource_path('views/layouts/header.php');
             pendingOutputAction = action;
             outputTrigger = trigger;
             outputMonthSelect.value = 'all';
+            updateOutputSelection();
             document.getElementById('transactionOutputTitle').textContent =
                 action === 'export' ? 'Export Transaction History' : 'Print Transaction History';
             document.getElementById('confirm-transaction-output').textContent =
@@ -443,11 +475,14 @@ include resource_path('views/layouts/header.php');
             if (event.target === outputModal) closeOutputModal(true);
         });
         document.getElementById('confirm-transaction-output').addEventListener('click', () => {
-            const scopeKey = outputMonthSelect.value;
-            const records = scopeKey === 'all'
+            const selectedMonth = outputMonthSelect.value;
+            const scopeKey = selectedMonth === 'all'
+                ? 'all-months'
+                : `${outputYearSelect.value}-${selectedMonth}`;
+            const records = selectedMonth === 'all'
                 ? rows
                 : rows.filter(row => row.dataset.date.slice(0, 7) === scopeKey);
-            const scopeLabel = scopeKey === 'all'
+            const scopeLabel = selectedMonth === 'all'
                 ? 'All Months'
                 : new Date(`${scopeKey}-01T00:00:00`).toLocaleDateString(undefined, {month: 'long', year: 'numeric'});
             const action = pendingOutputAction;
@@ -455,6 +490,8 @@ include resource_path('views/layouts/header.php');
             if (action === 'export') exportTransactions(records, scopeKey);
             else if (action === 'print') printTransactionHistory(records, scopeLabel);
         });
+        outputMonthSelect.addEventListener('change', updateOutputSelection);
+        outputYearSelect.addEventListener('change', updateOutputSelection);
         search.addEventListener('input', render);
         date.addEventListener('change', render);
         payment.addEventListener('change', render);
