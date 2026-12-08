@@ -16,8 +16,6 @@ include resource_path('views/layouts/header.php');
         <input id="transaction-search" type="search" name="search" placeholder="Search transaction no, customer, items..." class="inp flex-1 min-w-52" autocomplete="off">
         <label class="sr-only" for="transaction-date">Filter by date</label>
         <input id="transaction-date" type="date" name="date" class="inp !w-44">
-        <label class="sr-only" for="transaction-month">Filter by month</label>
-        <input id="transaction-month" type="month" name="month" class="inp !w-44">
         <label class="sr-only" for="transaction-payment">Filter by payment method</label>
         <select id="transaction-payment" name="payment" class="inp !w-48">
             <option value="">All Payment Methods</option>
@@ -158,7 +156,6 @@ include resource_path('views/layouts/header.php');
     (() => {
         const search = document.getElementById('transaction-search');
         const date = document.getElementById('transaction-date');
-        const month = document.getElementById('transaction-month');
         const payment = document.getElementById('transaction-payment');
         const status = document.getElementById('transaction-filter-status');
         const exportButton = document.getElementById('export-transactions');
@@ -392,7 +389,6 @@ include resource_path('views/layouts/header.php');
             rows.forEach(row => {
                 const match = (!query || row.dataset.search.includes(query))
                     && (!date.value || row.dataset.date === date.value)
-                    && (!month.value || row.dataset.date.slice(0, 7) === month.value)
                     && (!payment.value || row.dataset.payment === payment.value);
                 row.hidden = !match;
                 if (match) visible++;
@@ -461,12 +457,10 @@ include resource_path('views/layouts/header.php');
         });
         search.addEventListener('input', render);
         date.addEventListener('change', render);
-        month.addEventListener('change', render);
         payment.addEventListener('change', render);
         document.getElementById('clear-transaction-filters').addEventListener('click', () => {
             search.value = '';
             date.value = '';
-            month.value = '';
             payment.value = '';
             render();
             search.focus();
