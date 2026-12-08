@@ -79,9 +79,12 @@ include resource_path('views/layouts/header.php');
         $('reportPrompt').classList.add('hidden');
         $('reportResults').classList.remove('hidden');
         const T = daysAgo(0), all = !c;
-        const box = (k, v) => `<div class="card"><p class="text-xs text-gray-400">${k}</p><p class="text-3xl font-bold">${peso(v)}</p></div>`;
-        $('rstats').innerHTML = box('Today', sum(L.filter(s => s.date === T))) + box('This Week', sum(L.filter(s => s.date >= daysAgo(6)))) + box('This Month', sum(L.filter(s => s.date.slice(0, 7) === T.slice(0, 7))));
         const customRange = Boolean(f || t);
+        const reportMonth = (t || T).slice(0, 7);
+        const box = (k, v) => `<div class="card"><p class="text-xs text-gray-400">${k}</p><p class="text-3xl font-bold">${peso(v)}</p></div>`;
+        $('rstats').innerHTML = box('Today', sum(L.filter(s => s.date === T)))
+            + box('This Week', sum(L.filter(s => s.date >= daysAgo(6))))
+            + box('This Month', sum(L.filter(s => s.date.slice(0, 7) === reportMonth)));
         const parseDate = value => new Date(value + 'T00:00');
         const addDays = (date, amount) => {
             const result = new Date(date);
