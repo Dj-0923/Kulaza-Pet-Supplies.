@@ -139,6 +139,20 @@ include resource_path('views/layouts/header.php');
         </div>
     </div>
 </div>
+<div id="transactionOutputModal" class="hidden fixed inset-0 z-[70] items-center justify-center p-4 backdrop-blur-sm" style="background:rgba(4,7,4,.82)" role="dialog" aria-modal="true" aria-labelledby="transactionOutputTitle" aria-describedby="transactionOutputDescription">
+    <div class="card w-full max-w-md" style="background:#141914;padding:24px;box-shadow:0 24px 80px rgba(0,0,0,.55)">
+        <h2 id="transactionOutputTitle" class="text-xl font-bold"></h2>
+        <p id="transactionOutputDescription" class="mt-2 mb-4 text-sm text-gray-400">Choose a month to include only that month's transactions, or choose All months for the full history. This choice ignores the current table filters.</p>
+        <label class="lbl" for="transaction-output-month">Records to include</label>
+        <select id="transaction-output-month" class="inp">
+            <option value="all">All months</option>
+        </select>
+        <div class="mt-5 flex justify-end gap-3">
+            <button type="button" id="cancel-transaction-output" class="btn-dark">Cancel</button>
+            <button type="button" id="confirm-transaction-output" class="btn">Continue</button>
+        </div>
+    </div>
+</div>
 <?php endif; ?>
 <?php if ($transactions): ob_start(); ?><script>
     (() => {
@@ -149,11 +163,40 @@ include resource_path('views/layouts/header.php');
         const status = document.getElementById('transaction-filter-status');
         const exportButton = document.getElementById('export-transactions');
         const printHistoryButton = document.getElementById('print-transactions');
+        const outputModal = document.getElementById('transactionOutputModal');
+        const outputMonthSelect = document.getElementById('transaction-output-month');
         const rows = [...document.querySelectorAll('[data-transaction-row]')];
         const empty = document.getElementById('transaction-no-matches');
         const transactionRows = document.getElementById('transaction-rows');
         const detailsModal = document.getElementById('transactionDetailsModal');
         let activeDetailsButton = null;
+        let pendingOutputAction = null;
+        let outputTrigger = null;
+        [...new Set(rows.map(row => row.dataset.date.slice(0, 7)))].sort().reverse().forEach(value => {
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = new Date(`${value}-01T00:00:00`).toLocaleDateString(undefined, {month: 'long', year: 'numeric'});
+            outputMonthSelect.appendChild(option);
+        });
+        const closeOutputModal = (restoreFocus = false) => {
+            outputModal.classList.add('hidden');
+            outputModal.classList.remove('flex');
+            if (restoreFocus && outputTrigger) outputTrigger.focus();
+            outputTrigger = null;
+            pendingOutputAction = null;
+        };
+        const openOutputModal = (action, trigger) => {
+            pendingOutputAction = action;
+            outputTrigger = trigger;
+            outputMonthSelect.value = 'all';
+            document.getElementById('transactionOutputTitle').textContent =
+                action === 'export' ? 'Export Transaction History' : 'Print Transaction History';
+            document.getElementById('confirm-transaction-output').textContent =
+                action === 'export' ? 'Export CSV' : 'Print';
+            outputModal.classList.remove('hidden');
+            outputModal.classList.add('flex');
+            outputMonthSelect.focus();
+        };
         const closeDetails = () => {
             detailsModal.classList.add('hidden');
             detailsModal.classList.remove('flex');
@@ -271,7 +314,7 @@ include resource_path('views/layouts/header.php');
                 `${records.length} ${records.length === 1 ? 'transaction' : 'transactions'} · Printed ${new Date().toLocaleString()}`;
             window.print();
         };
-        const printTransactionHistory = records => {
+        const printTransactionHistory = (records, scopeLabel) => {
             const printReport = document.getElementById('transaction-print-report');
             printReport.dataset.printMode = 'history';
             const printBody = document.getElementById('transaction-print-history-rows');
@@ -296,7 +339,7 @@ include resource_path('views/layouts/header.php');
                 });
                 printBody.appendChild(printRow);
             });
-            document.getElementById('transaction-print-title').textContent = 'Transaction History';
+            document.getElementById('transaction-print-title').textContent = `Transaction History - ${scopeLabel}`;
             document.getElementById('transaction-print-summary').textContent =
                 `${records.length} ${records.length === 1 ? 'transaction' : 'transactions'} · Printed ${new Date().toLocaleString()}`;
             window.print();
@@ -334,6 +377,7 @@ include resource_path('views/layouts/header.php');
             if (event.key === 'Escape') {
                 closeActionMenus();
                 if (!detailsModal.classList.contains('hidden')) closeDetails();
+                if (!outputModal.classList.contains('hidden')) closeOutputModal(true);
             }
         });
         document.getElementById('closeTransactionDetails').addEventListener('click', closeDetails);
@@ -355,10 +399,7 @@ include resource_path('views/layouts/header.php');
             });
             empty.hidden = visible > 0;
             status.textContent = `Showing ${visible} of ${rows.length} transactions`;
-            exportButton.disabled = visible === 0;
-            printHistoryButton.disabled = visible === 0;
         };
-        const visibleRows = () => rows.filter(row => !row.hidden);
         const csvCell = (value, allowDateFormula = false) => {
             let text = String(value ?? '');
             if (!allowDateFormula && /^[\u0000-\u0020]*[=+\-@]/.test(text)) text = `'${text}`;
@@ -368,8 +409,8 @@ include resource_path('views/layouts/header.php');
             const dateValue = String(value ?? '');
             return /^\d{4}-\d{2}-\d{2}$/.test(dateValue) ? `="${dateValue}"` : dateValue;
         };
-        exportButton.addEventListener('click', () => {
-            const records = visibleRows().map(row => {
+        const exportTransactions = (records, scopeKey) => {
+            const csvRecords = records.map(row => {
                 const items = JSON.parse(row.dataset.items)
                     .map(item => `${item.name} x${item.quantity} ${item.unit}`)
                     .join('; ');
@@ -385,7 +426,7 @@ include resource_path('views/layouts/header.php');
             });
             const csv = [
                 ['Transaction No.', 'Customer', 'Items', 'Payment Method', 'Reference No.', 'Total', 'Date'],
-                ...records,
+                ...csvRecords,
             ].map(record => record.map((value, index) => {
                 const isExcelDate = index === 6 && /^="\d{4}-\d{2}-\d{2}"$/.test(String(value));
                 return csvCell(value, isExcelDate);
@@ -393,14 +434,30 @@ include resource_path('views/layouts/header.php');
             const url = URL.createObjectURL(new Blob(['\uFEFF', csv], {type: 'text/csv;charset=utf-8'}));
             const link = document.createElement('a');
             link.href = url;
-            link.download = `transaction-history-${new Date().toISOString().slice(0, 10)}.csv`;
+            link.download = `transaction-history-${scopeKey}-${new Date().toISOString().slice(0, 10)}.csv`;
             document.body.appendChild(link);
             link.click();
             link.remove();
             setTimeout(() => URL.revokeObjectURL(url), 0);
+        };
+        exportButton.addEventListener('click', () => openOutputModal('export', exportButton));
+        printHistoryButton.addEventListener('click', () => openOutputModal('print', printHistoryButton));
+        document.getElementById('cancel-transaction-output').addEventListener('click', () => closeOutputModal(true));
+        outputModal.addEventListener('click', event => {
+            if (event.target === outputModal) closeOutputModal(true);
         });
-        printHistoryButton.addEventListener('click', () => {
-            printTransactionHistory(visibleRows());
+        document.getElementById('confirm-transaction-output').addEventListener('click', () => {
+            const scopeKey = outputMonthSelect.value;
+            const records = scopeKey === 'all'
+                ? rows
+                : rows.filter(row => row.dataset.date.slice(0, 7) === scopeKey);
+            const scopeLabel = scopeKey === 'all'
+                ? 'All Months'
+                : new Date(`${scopeKey}-01T00:00:00`).toLocaleDateString(undefined, {month: 'long', year: 'numeric'});
+            const action = pendingOutputAction;
+            closeOutputModal(true);
+            if (action === 'export') exportTransactions(records, scopeKey);
+            else if (action === 'print') printTransactionHistory(records, scopeLabel);
         });
         search.addEventListener('input', render);
         date.addEventListener('change', render);
