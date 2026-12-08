@@ -68,6 +68,10 @@ include resource_path('views/layouts/header.php');
 <section id="transaction-print-report" class="hidden">
     <h2 id="transaction-print-title"></h2>
     <p id="transaction-print-summary"></p>
+    <table id="transaction-print-history" class="hidden">
+        <thead><tr><th>Transaction No.</th><th>Customer</th><th>Items</th><th>Payment Method</th><th>Total</th><th>Date</th></tr></thead>
+        <tbody id="transaction-print-history-rows"></tbody>
+    </table>
     <div id="transaction-print-records"></div>
 </section>
 <style>
@@ -89,6 +93,9 @@ include resource_path('views/layouts/header.php');
             color: #111 !important;
             background: #fff !important;
         }
+        #transaction-print-report[data-print-mode="history"] #transaction-print-records,
+        #transaction-print-report[data-print-mode="details"] #transaction-print-history { display: none !important; }
+        #transaction-print-report[data-print-mode="history"] #transaction-print-history { display: table !important; }
         #transaction-print-report h2 { margin: 0 0 6px; font-size: 18pt; }
         #transaction-print-report p { margin: 0 0 10px; font-size: 9pt; }
         #transaction-print-report .transaction-print-record { margin: 16px 0; padding-bottom: 14px; border-bottom: 1px solid #bbb; break-inside: avoid; page-break-inside: avoid; }
@@ -190,6 +197,8 @@ include resource_path('views/layouts/header.php');
             menu.style.left = `${left}px`;
         };
         const printTransactions = (records, title) => {
+            const printReport = document.getElementById('transaction-print-report');
+            printReport.dataset.printMode = 'details';
             const report = document.getElementById('transaction-print-records');
             report.replaceChildren();
             records.forEach(row => {
@@ -250,6 +259,36 @@ include resource_path('views/layouts/header.php');
                 report.appendChild(record);
             });
             document.getElementById('transaction-print-title').textContent = title;
+            document.getElementById('transaction-print-summary').textContent =
+                `${records.length} ${records.length === 1 ? 'transaction' : 'transactions'} · Printed ${new Date().toLocaleString()}`;
+            window.print();
+        };
+        const printTransactionHistory = records => {
+            const printReport = document.getElementById('transaction-print-report');
+            printReport.dataset.printMode = 'history';
+            const printBody = document.getElementById('transaction-print-history-rows');
+            printBody.replaceChildren();
+            records.forEach(row => {
+                const items = JSON.parse(row.dataset.items)
+                    .map(item => `${item.name} x${item.quantity} ${item.unit}`)
+                    .join(', ');
+                const values = [
+                    row.dataset.transactionNo,
+                    row.dataset.customer,
+                    items,
+                    row.dataset.paymentMethod,
+                    `₱${Number(row.dataset.total).toLocaleString('en-PH', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`,
+                    row.dataset.date,
+                ];
+                const printRow = document.createElement('tr');
+                values.forEach(value => {
+                    const cell = document.createElement('td');
+                    cell.textContent = value;
+                    printRow.appendChild(cell);
+                });
+                printBody.appendChild(printRow);
+            });
+            document.getElementById('transaction-print-title').textContent = 'Transaction History';
             document.getElementById('transaction-print-summary').textContent =
                 `${records.length} ${records.length === 1 ? 'transaction' : 'transactions'} · Printed ${new Date().toLocaleString()}`;
             window.print();
@@ -352,7 +391,7 @@ include resource_path('views/layouts/header.php');
             setTimeout(() => URL.revokeObjectURL(url), 0);
         });
         printHistoryButton.addEventListener('click', () => {
-            printTransactions(visibleRows(), 'Transaction History');
+            printTransactionHistory(visibleRows());
         });
         search.addEventListener('input', render);
         date.addEventListener('change', render);
