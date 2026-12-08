@@ -307,6 +307,8 @@ test('sales report exposes responsive filters and reports matching category and 
         ->assertSee('Selected Date Range', false)
         ->assertSee("const reportMonth = (t || T).slice(0, 7)", false)
         ->assertSee("box('This Month', sum(L.filter(s => s.date.slice(0, 7) === reportMonth)))", false)
+        ->assertSee("c + ' sales'", false)
+        ->assertDontSee('sales only', false)
         ->assertSee('addEventListener(\'reset\'', false)
         ->assertSee('Dog Food', false)
         ->assertSee('Cat Food', false);

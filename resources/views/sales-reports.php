@@ -119,7 +119,7 @@ include resource_path('views/layouts/header.php');
         }
         const mx = Math.max(1, ...days.map(x => x.v));
         const chartPeriod = customRange ? `Selected Date Range (${chartStartKey} to ${chartEndKey})` : 'Last 7-days';
-        $('ctitle').textContent = chartPeriod + (all ? '' : ' - ' + c + ' sales only');
+        $('ctitle').textContent = chartPeriod + (all ? '' : ' - ' + c + ' sales');
         $('chart').innerHTML = days.map(x => {
             const barHeight = Math.max(2, x.v / mx * 85);
             return `<div class="flex-1 flex flex-col justify-end items-center h-full text-[10px] text-gray-400"><span>${peso(x.v)}</span><div class="report-bar${x.v > 0 ? ' is-animated' : ''} w-full bg-green-500 rounded-sm" style="--report-bar-height:${barHeight}%;height:${barHeight}%"></div><span class="mt-1">${x.label}</span></div>`;
