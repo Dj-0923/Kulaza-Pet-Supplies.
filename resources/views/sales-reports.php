@@ -81,10 +81,42 @@ include resource_path('views/layouts/header.php');
         const T = daysAgo(0), all = !c;
         const box = (k, v) => `<div class="card"><p class="text-xs text-gray-400">${k}</p><p class="text-3xl font-bold">${peso(v)}</p></div>`;
         $('rstats').innerHTML = box('Today', sum(L.filter(s => s.date === T))) + box('This Week', sum(L.filter(s => s.date >= daysAgo(6)))) + box('This Month', sum(L.filter(s => s.date.slice(0, 7) === T.slice(0, 7))));
-        const days = [6, 5, 4, 3, 2, 1, 0].map(n => { const d = daysAgo(n); return {
-            label: new Date(d + 'T00:00').toLocaleDateString('en-US', {weekday: 'short'}), v: sum(L.filter(s => s.date === d))}; });
+        const customRange = Boolean(f || t);
+        const parseDate = value => new Date(value + 'T00:00');
+        const addDays = (date, amount) => {
+            const result = new Date(date);
+            result.setDate(result.getDate() + amount);
+            return result;
+        };
+        const dateKey = date => ymd(date);
+        const firstSaleDate = L.length ? L.reduce((first, sale) => sale.date < first ? sale.date : first, L[0].date) : '';
+        const lastSaleDate = L.length ? L.reduce((last, sale) => sale.date > last ? sale.date : last, L[0].date) : '';
+        const chartStartKey = f || (t ? firstSaleDate || dateKey(addDays(parseDate(t), -6)) : daysAgo(6));
+        const chartEndKey = t || (f && f > T ? lastSaleDate > f ? lastSaleDate : f : T);
+        const chartStartDate = parseDate(chartStartKey);
+        const chartEndDate = parseDate(chartEndKey);
+        const utcDay = date => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+        const rangeDays = Math.floor((utcDay(chartEndDate) - utcDay(chartStartDate)) / 86400000) + 1;
+        const bucketDays = !customRange || rangeDays <= 7
+            ? 1
+            : rangeDays <= 84 ? 7 : Math.ceil(rangeDays / 12);
+        const formatDate = date => date.toLocaleDateString('en-US', {month: 'short', day: 'numeric'});
+        const days = [];
+        for (let offset = 0; offset < rangeDays; offset += bucketDays) {
+            const bucketStartDate = addDays(chartStartDate, offset);
+            const bucketEndDate = addDays(bucketStartDate, Math.min(bucketDays - 1, rangeDays - offset - 1));
+            const bucketStart = dateKey(bucketStartDate);
+            const bucketEnd = dateKey(bucketEndDate);
+            days.push({
+                label: customRange
+                    ? bucketDays === 1 ? formatDate(bucketStartDate) : `${formatDate(bucketStartDate)} - ${formatDate(bucketEndDate)}`
+                    : bucketStartDate.toLocaleDateString('en-US', {weekday: 'short'}),
+                v: sum(L.filter(s => s.date >= bucketStart && s.date <= bucketEnd)),
+            });
+        }
         const mx = Math.max(1, ...days.map(x => x.v));
-        $('ctitle').textContent = 'Last 7-days' + (all ? '' : ' - ' + c + ' sales only');
+        const chartPeriod = customRange ? `Selected Date Range (${chartStartKey} to ${chartEndKey})` : 'Last 7-days';
+        $('ctitle').textContent = chartPeriod + (all ? '' : ' - ' + c + ' sales only');
         $('chart').innerHTML = days.map(x => {
             const barHeight = Math.max(2, x.v / mx * 85);
             return `<div class="flex-1 flex flex-col justify-end items-center h-full text-[10px] text-gray-400"><span>${peso(x.v)}</span><div class="report-bar${x.v > 0 ? ' is-animated' : ''} w-full bg-green-500 rounded-sm" style="--report-bar-height:${barHeight}%;height:${barHeight}%"></div><span class="mt-1">${x.label}</span></div>`;

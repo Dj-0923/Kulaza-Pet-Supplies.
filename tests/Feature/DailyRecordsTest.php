@@ -301,6 +301,10 @@ test('sales report exposes responsive filters and reports matching category and 
         ->assertSee('value="Cash"', false)
         ->assertSee('value="GCash"', false)
         ->assertSee('id="reportSelection"', false)
+        ->assertSee('const customRange = Boolean(f || t)', false)
+        ->assertSee('const chartStartKey = f ||', false)
+        ->assertSee('s.date >= bucketStart && s.date <= bucketEnd', false)
+        ->assertSee('Selected Date Range', false)
         ->assertSee('addEventListener(\'reset\'', false)
         ->assertSee('Dog Food', false)
         ->assertSee('Cat Food', false);
